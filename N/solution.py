@@ -1,0 +1,50 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+df = pd.read_csv('creditcard.csv')
+print("\n=== FEATURE CORRELATIONS ===")
+corr_matrix = df.corr()
+print(corr_matrix)
+fraud_corr = corr_matrix['Class'].sort_values()
+print(fraud_corr)
+plt.figure(figsize=(8, 6))
+sns.heatmap(corr_matrix, cmap='coolwarm', center=0)
+plt.title('Feature Correlation Matrix')
+plt.tight_layout()
+plt.show()
+print("\n=== HIGH-RISK TRANSACTION RANGES ===")
+fraud_df = df[df['Class'] == 1]
+legit_df = df[df['Class'] == 0]
+print(f"Fraud transactions: {len(fraud_df)}")
+print(f"Legitimate transactions: {len(legit_df)}")
+print(f"\nAmount statistics (Fraud):\n{fraud_df['Amount'].describe()}")
+print(f"\nAmount statistics (Legitimate):\n{legit_df['Amount'].describe()}")
+print("\n=== TIME-OF-DAY FRAUD CLUSTERING ===")
+df['Hour'] = (df['Time'] / 3600).astype(int) % 24
+hourly_fraud = df.groupby('Hour')['Class'].agg(['sum', 'count'])
+hourly_fraud['fraud_rate'] = (hourly_fraud['sum'] / hourly_fraud['count'] * 100)
+print(hourly_fraud)
+plt.figure(figsize=(8, 6))
+plt.bar(hourly_fraud.index, hourly_fraud['fraud_rate'])
+plt.xlabel('Hour of Day')
+plt.ylabel('Fraud Rate (%)')
+plt.title('Fraud Rate by Hour of Day')
+plt.show()
+print("\n=== PCA INSIGHTS ===")
+X = df.drop(['Class', 'Time', 'Hour'], axis=1)
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+pca = PCA()
+X_pca = pca.fit_transform(X_scaled)
+print(f"Explained variance ratio: {pca.explained_variance_ratio_}")
+print(f"Cumulative explained variance: {np.cumsum(pca.explained_variance_ratio_)}")
+plt.figure(figsize=(8, 6))
+scatter = plt.scatter(X_pca[:, 0], X_pca[:, 1], c=df['Class'], cmap='RdYlBu', alpha=0.6)
+plt.xlabel(f'PC1 ({pca.explained_variance_ratio_[0]:.2%})')
+plt.ylabel(f'PC2 ({pca.explained_variance_ratio_[1]:.2%})')
+plt.title('PCA: Fraud Detection Anomalies')
+plt.colorbar(scatter, label='Class (0=Legit, 1=Fraud)')
+plt.show()
